@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
     <title>Sourabh Mazumdar — Sculptor & Artist</title>
-    <link rel="icon" type="image/png" href="logo.svg">
+    <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="logo.svg">
 
     <!-- Google Fonts: Plus Jakarta Sans (Google Sans / M3 Display style) & Material Symbols Outlined -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -212,7 +212,7 @@
             <!-- Brand & Mobile Utilities -->
             <div class="w-full sm:w-auto flex justify-between items-center">
                 <div class="flex items-center gap-3">
-                    <!-- Top-Left Logo Button (Home on click, Admin when signed in, 10s Space+Hold for Auth) -->
+                    <!-- Top-Left Logo Button (Home on click, Admin when signed in, 10s Logo + Space Hold for Auth) -->
                     <button id="admin-login-dot" type="button" title="Home / Admin Access" class="relative w-10 h-10 rounded-full flex items-center justify-center bg-m3-container hover:bg-m3-high border border-m3-outline active:scale-95 transition-all cursor-pointer focus:outline-none overflow-visible p-2 shrink-0">
                         <img id="logo-svg" src="logo.svg" alt="Sourabh Mazumdar" class="logo-mark w-full h-full object-contain relative z-10" />
                         <svg id="admin-hold-ring" viewBox="0 0 40 40" aria-hidden="true">
@@ -499,10 +499,27 @@
 
             <!-- Managed Gallery Accordion -->
             <div class="m3-card p-6 space-y-4">
-                <button type="button" id="gallery-toggle-btn" class="w-full flex justify-between items-center text-left focus:outline-none cursor-pointer group">
-                    <h3 class="text-xs font-bold uppercase tracking-widest text-m3-on group-hover:opacity-80 transition-opacity">Managed Gallery Items</h3>
-                    <span id="gallery-chevron" class="material-symbols-outlined text-m3-variant transition-transform duration-300">expand_more</span>
-                </button>
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <button type="button" id="gallery-toggle-btn" class="flex items-center gap-2 text-left focus:outline-none cursor-pointer group">
+                        <h3 class="text-xs font-bold uppercase tracking-widest text-m3-on group-hover:opacity-80 transition-opacity">Managed Gallery Items</h3>
+                        <span id="gallery-chevron" class="material-symbols-outlined text-m3-variant transition-transform duration-300">expand_more</span>
+                    </button>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input
+                            type="text"
+                            id="admin-art-search"
+                            oninput="handleAdminArtFilter()"
+                            placeholder="Filter artworks..."
+                            class="w-44 sm:w-52 bg-m3-low border border-m3-outline rounded-full px-3.5 py-1.5 text-xs font-medium text-m3-on placeholder-m3-variant focus:outline-none focus:border-m3-primary"
+                        />
+                        <div class="flex items-center gap-1 bg-m3-low border border-m3-outline rounded-full p-0.5 text-[10px] font-bold">
+                            <button type="button" data-filter="all" onclick="setAdminArtFilter('all')" class="art-filter-btn px-2.5 py-1 rounded-full bg-m3-primary text-m3-onPrimary cursor-pointer transition-colors">All</button>
+                            <button type="button" data-filter="available" onclick="setAdminArtFilter('available')" class="art-filter-btn px-2.5 py-1 rounded-full text-m3-variant hover:text-m3-on cursor-pointer transition-colors">Available</button>
+                            <button type="button" data-filter="sold" onclick="setAdminArtFilter('sold')" class="art-filter-btn px-2.5 py-1 rounded-full text-m3-variant hover:text-m3-on cursor-pointer transition-colors">Sold</button>
+                        </div>
+                    </div>
+                </div>
                 <div id="admin-gallery-wrapper" class="hidden pt-3 border-t border-m3-outline">
                     <div id="admin-gallery-list" class="space-y-2.5 text-xs max-h-80 overflow-y-auto pr-1">
                         <div class="text-m3-variant text-xs font-semibold">Loading gallery items...</div>
@@ -792,6 +809,10 @@
                 </div>
 
                 <div class="md:col-span-2 space-y-2">
+                    <label class="text-m3-variant block text-[10px] font-bold uppercase">Existing Images (Click &times; to remove)</label>
+                    <div id="edit-existing-images" class="grid grid-cols-4 gap-2"></div>
+                </div>
+                <div class="md:col-span-2 space-y-2">
                     <label class="text-m3-variant block text-[10px] font-bold uppercase">New Image Files or URL (Appends)</label>
                     <input type="file" id="edit-file" accept="image/*" multiple class="w-full p-2.5 border border-m3-outline rounded-2xl text-xs text-m3-variant bg-m3-low" onchange="updateEditFilePreview(this)" />
                     <div id="edit-file-preview" class="grid grid-cols-3 sm:grid-cols-4 gap-2 pt-2 hidden"></div>
@@ -852,14 +873,44 @@
         </div>
     </div>
 
-    <!-- AUTH MODAL (Magnetic Auto-Snap Slide Design) -->
+    <!-- AUTH MODAL (CAPTCHA Gate + Progressive Lockout + Magnetic Slide) -->
     <div id="auth-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-md hidden justify-center items-center p-4" onclick="closeAuthModal()">
         <div class="modal-animated max-w-xs w-full bg-m3-surface p-6 rounded-[32px] shadow-2xl border border-m3-outline relative flex flex-col items-center space-y-4" onclick="event.stopPropagation()">
             <div class="text-center space-y-1">
                 <span class="material-symbols-outlined text-m3-variant text-[22px]">lock</span>
                 <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-m3-variant">Admin Access</p>
             </div>
-            <form id="login-form" class="w-full space-y-3 relative">
+
+            <!-- Lockout Banner -->
+            <div id="auth-lockout-banner" class="hidden w-full p-3.5 rounded-2xl bg-m3-container border border-m3-outline text-center space-y-1">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-m3-variant">Too Many Failed Attempts</p>
+                <p class="text-xs font-bold text-m3-on">Locked for <span id="auth-lockout-timer">30</span>s</p>
+            </div>
+
+            <!-- Step 1: CAPTCHA Gate -->
+            <div id="auth-captcha-step" class="w-full space-y-3">
+                <div class="border border-m3-outline rounded-3xl p-4 bg-m3-low space-y-3 text-center">
+                    <p class="text-[10px] font-bold uppercase tracking-widest text-m3-variant">Verify You're Human</p>
+                    <p id="captcha-question" class="text-xl font-bold tracking-tight text-m3-on select-none">? + ? = ?</p>
+                    <div class="w-full bg-m3-surface rounded-full border border-m3-outline px-4 py-2 flex items-center justify-center">
+                        <input type="text" inputmode="numeric" id="captcha-answer" placeholder="Enter answer" autocomplete="off" class="w-full bg-transparent text-m3-on font-semibold text-xs focus:outline-none text-center placeholder-m3-variant" />
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="generateCaptcha()" class="px-3.5 py-2 rounded-full border border-m3-outline bg-m3-surface hover:bg-m3-container text-m3-variant hover:text-m3-on cursor-pointer transition-colors" title="New Challenge">
+                            <span class="material-symbols-outlined text-[16px]">refresh</span>
+                        </button>
+                        <button type="button" onclick="verifyCaptcha()" class="flex-1 py-2 rounded-full bg-m3-primary text-m3-onPrimary text-[10px] font-bold uppercase tracking-wider hover:opacity-90 cursor-pointer transition-opacity">
+                            Verify
+                        </button>
+                    </div>
+                </div>
+                <div id="captcha-error" class="text-m3-on bg-m3-container border border-m3-outline rounded-full py-1.5 px-3 text-[11px] font-semibold text-center hidden">
+                    Wrong answer — try again
+                </div>
+            </div>
+
+            <!-- Step 2: Credentials + Slide (Hidden until CAPTCHA is solved) -->
+            <form id="login-form" class="w-full space-y-3 relative hidden">
                 <div class="border border-m3-outline rounded-3xl p-3 bg-m3-low space-y-3 relative">
                     <!-- Slide Track -->
                     <div id="slide-track" class="relative w-full h-12 bg-m3-container rounded-full flex items-center px-1 overflow-hidden select-none border border-m3-outline">
@@ -940,6 +991,47 @@
             }
         }
 
+        // Dynamic Favicon Sync (turns SVG white in dark mode)
+        let cachedFaviconImg = null;
+        function updateFaviconTheme() {
+            const link = document.getElementById('dynamic-favicon');
+            if (!link) return;
+            const isDark = document.documentElement.classList.contains('dark');
+
+            if (!isDark) {
+                link.type = 'image/svg+xml';
+                link.href = 'logo.svg';
+                return;
+            }
+
+            const renderWhiteFavicon = (img) => {
+                const canvas = document.createElement('canvas');
+                canvas.width = 64;
+                canvas.height = 64;
+                const ctx = canvas.getContext('2d');
+                ctx.filter = 'brightness(0) invert(1)';
+                ctx.drawImage(img, 0, 0, 64, 64);
+                link.type = 'image/png';
+                link.href = canvas.toDataURL('image/png');
+            };
+
+            if (cachedFaviconImg && cachedFaviconImg.complete && cachedFaviconImg.naturalWidth > 0) {
+                renderWhiteFavicon(cachedFaviconImg);
+                return;
+            }
+
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+                cachedFaviconImg = img;
+                if (document.documentElement.classList.contains('dark')) {
+                    renderWhiteFavicon(img);
+                }
+            };
+            img.src = 'logo.svg';
+        }
+        updateFaviconTheme();
+
         // Theme Toggle
         window.toggleTheme = function() {
             const htmlEl = document.documentElement;
@@ -952,6 +1044,7 @@
                 htmlEl.classList.add('dark');
                 localStorage.setItem('theme', 'dark');
             }
+            updateFaviconTheme();
         };
 
         // Confirm Modal Helper
@@ -1026,6 +1119,9 @@
         let gallerySearchQuery = '';
         let isSortAscending = false;
         let isAuthenticated = false;
+        let adminArtFilterStatus = 'all';
+        let adminArtSearchQuery = '';
+        let editImagesDraft = [];
 
         let currentActiveImages = [];
         let currentImageIndex = 0;
@@ -1103,7 +1199,7 @@
         window.switchTab = function(viewName) {
             closeAllDropdowns();
             if (viewName === 'admin' && !isAuthenticated) {
-                openModalById('auth-modal');
+                openAuthModalWithChecks();
                 return;
             }
             const mobileLabel = document.getElementById('mobile-current-tab');
@@ -1143,10 +1239,6 @@
             else switchTab('home');
         };
 
-        window.closeAuthModal = () => {
-            document.getElementById('auth-error')?.classList.add('hidden');
-            closeModalById('auth-modal');
-        };
         window.openArtworkModal = () => openModalById('artwork-modal-overlay');
         window.closeArtworkModal = () => {
             closeModalById('artwork-modal-overlay');
@@ -1173,6 +1265,7 @@
         window.closeSocialModal = () => closeModalById('social-modal-overlay');
         window.closeEditModal = () => {
             closeModalById('edit-modal');
+            editImagesDraft = [];
             const preview = document.getElementById('edit-file-preview');
             if (preview) { preview.innerHTML = ''; preview.classList.add('hidden'); }
         };
@@ -1551,15 +1644,41 @@
             });
         }
 
+        window.setAdminArtFilter = function(status) {
+            adminArtFilterStatus = status;
+            document.querySelectorAll('.art-filter-btn').forEach(btn => {
+                const active = btn.dataset.filter === status;
+                btn.classList.toggle('bg-m3-primary', active);
+                btn.classList.toggle('text-m3-onPrimary', active);
+                btn.classList.toggle('text-m3-variant', !active);
+            });
+            renderAdminGalleryList();
+        };
+
+        window.handleAdminArtFilter = function() {
+            adminArtSearchQuery = (document.getElementById('admin-art-search')?.value || '').trim().toLowerCase();
+            renderAdminGalleryList();
+        };
+
         function renderAdminGalleryList() {
             const listEl = document.getElementById('admin-gallery-list');
             if (!listEl) return;
-            if (artworksList.length === 0) {
-                listEl.innerHTML = `<div class="text-m3-variant text-xs font-semibold py-2">No artworks added yet.</div>`;
+
+            const filtered = artworksList.filter(art => {
+                if (adminArtFilterStatus === 'sold' && !art.isSold) return false;
+                if (adminArtFilterStatus === 'available' && art.isSold) return false;
+                if (!adminArtSearchQuery) return true;
+                const hay = [art.title, art.medium, art.year, art.dimensions, art.price]
+                    .map(v => (v || '').toString().toLowerCase()).join(' ');
+                return hay.includes(adminArtSearchQuery);
+            });
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<div class="text-m3-variant text-xs font-semibold py-2">${artworksList.length === 0 ? 'No artworks added yet.' : 'No matching artworks.'}</div>`;
                 return;
             }
             listEl.innerHTML = '';
-            artworksList.forEach(art => {
+            filtered.forEach(art => {
                 const safeId = escapeHtml(art.id || '');
                 const rawPreview = (art.imageUrls && art.imageUrls.length > 0) ? art.imageUrls[0] : art.imageUrl;
                 const previewImg = safeUrl(rawPreview, true);
@@ -1576,7 +1695,7 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                        <button onclick="toggleSoldStatus('${safeId}', ${!art.isSold})" class="px-3 py-1.5 rounded-full border border-m3-outline text-[10px] font-bold uppercase cursor-pointer transition-colors ${art.isSold ? 'bg-m3-primary text-m3-onPrimary border-m3-primary' : 'bg-m3-surface text-m3-on hover:bg-m3-container'}">${art.isSold ? 'Sold' : 'Mark Sold'}</button>
+                        <button onclick="toggleSoldStatus('${safeId}', ${!art.isSold})" class="px-3 py-1.5 rounded-full border border-m3-outline text-[10px] font-bold uppercase cursor-pointer transition-colors ${art.isSold ? 'bg-m3-primary text-m3-onPrimary border-m3-primary' : 'bg-m3-surface text-m3-on hover:bg-m3-container'}">${art.isSold ? 'Mark Available' : 'Mark Sold'}</button>
                         <button onclick="openEditModal('${safeId}')" class="w-8 h-8 rounded-full border border-m3-outline bg-m3-surface hover:bg-m3-container text-m3-on flex items-center justify-center cursor-pointer transition-colors" title="Edit / Rename / Add Images"><span class="material-symbols-outlined text-[16px]">edit</span></button>
                         <button onclick="deleteArtRecord('${safeId}')" class="w-8 h-8 rounded-full border border-m3-outline bg-m3-surface hover:bg-m3-container text-m3-variant hover:text-m3-on flex items-center justify-center cursor-pointer transition-colors" title="Delete"><span class="material-symbols-outlined text-[16px]">delete</span></button>
                     </div>
@@ -1585,7 +1704,7 @@
             });
         }
 
-        // 10-Second Simultaneous Space + Pointer/Touch Hold for Admin Login
+        // Strict 10s Simultaneous Logo + Space Hold (any other key or click resets it)
         (function setupAdminHoldTrigger() {
             const HOLD_DURATION_MS = 10000;
             const RING_CIRCUMFERENCE = 2 * Math.PI * 18;
@@ -1614,43 +1733,68 @@
                 ringCircle.style.strokeDashoffset = (RING_CIRCUMFERENCE * (1 - clamped)).toFixed(3);
             }
 
-            function stopHoldTimer(resetRing = true) {
-                if (holdRafId !== null) { cancelAnimationFrame(holdRafId); holdRafId = null; }
+            function resetHoldCompletely(blockClick = false) {
+                if (holdRafId !== null) {
+                    cancelAnimationFrame(holdRafId);
+                    holdRafId = null;
+                }
                 holdStartTime = null;
+                holdCompleted = false;
+                if (blockClick) suppressNextClick = true;
                 dotBtn.classList.remove('is-holding');
-                if (resetRing) setRingProgress(0);
+                setRingProgress(0);
             }
 
             function tickHold(now) {
-                if (isAuthenticated || !isPointerDown || !isSpaceDown) { stopHoldTimer(true); return; }
+                if (isAuthenticated || !isPointerDown || !isSpaceDown) {
+                    resetHoldCompletely(false);
+                    return;
+                }
                 if (holdStartTime === null) holdStartTime = now;
                 const elapsed = now - holdStartTime;
                 setRingProgress(elapsed / HOLD_DURATION_MS);
+
                 if (elapsed >= HOLD_DURATION_MS) {
                     holdCompleted = true;
                     suppressNextClick = true;
                     isPointerDown = false;
-                    stopHoldTimer(true);
-                    openModalById('auth-modal');
+                    isSpaceDown = false;
+                    if (holdRafId !== null) cancelAnimationFrame(holdRafId);
+                    holdRafId = null;
+                    dotBtn.classList.remove('is-holding');
+                    setRingProgress(0);
+                    openAuthModalWithChecks();
                     return;
                 }
                 holdRafId = requestAnimationFrame(tickHold);
             }
 
             function syncHoldState() {
-                if (isAuthenticated) { stopHoldTimer(true); return; }
+                if (isAuthenticated) {
+                    resetHoldCompletely(false);
+                    return;
+                }
                 if (isPointerDown && isSpaceDown && holdRafId === null && !holdCompleted) {
                     holdStartTime = performance.now();
                     dotBtn.classList.add('is-holding');
                     holdRafId = requestAnimationFrame(tickHold);
                 } else if ((!isPointerDown || !isSpaceDown) && holdRafId !== null) {
-                    suppressNextClick = true;
-                    stopHoldTimer(true);
+                    resetHoldCompletely(true);
                 }
             }
 
+            document.addEventListener('pointerdown', (e) => {
+                if (!dotBtn.contains(e.target)) {
+                    isPointerDown = false;
+                    resetHoldCompletely(false);
+                }
+            }, true);
+
             dotBtn.addEventListener('pointerdown', (e) => {
-                if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+                if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') {
+                    resetHoldCompletely(false);
+                    return;
+                }
                 holdCompleted = false;
                 suppressNextClick = false;
                 isPointerDown = true;
@@ -1658,21 +1802,17 @@
                 syncHoldState();
             });
 
-            function handlePointerRelease(e) {
-                if (!isPointerDown) return;
+            dotBtn.addEventListener('pointerup', (e) => {
                 if (e && e.pointerId !== undefined) {
                     try { dotBtn.releasePointerCapture(e.pointerId); } catch (_) {}
                 }
                 isPointerDown = false;
                 syncHoldState();
-            }
+            });
 
-            dotBtn.addEventListener('pointerup', handlePointerRelease);
             dotBtn.addEventListener('pointercancel', () => {
                 isPointerDown = false;
-                holdCompleted = false;
-                suppressNextClick = true;
-                stopHoldTimer(true);
+                resetHoldCompletely(true);
             });
 
             dotBtn.addEventListener('click', (e) => {
@@ -1680,30 +1820,38 @@
                     e.preventDefault();
                     e.stopImmediatePropagation();
                     suppressNextClick = false;
-                    holdCompleted = false;
                     return;
                 }
                 window.handleDotClick();
             }, true);
 
             window.addEventListener('keydown', (e) => {
-                if (e.code !== 'Space' && e.key !== ' ') return;
                 if (isEditableTarget(e.target)) return;
+
+                if (e.code !== 'Space' && e.key !== ' ') {
+                    isSpaceDown = false;
+                    resetHoldCompletely(false);
+                    return;
+                }
+
                 if (isPointerDown) e.preventDefault();
-                if (!isSpaceDown) { isSpaceDown = true; syncHoldState(); }
+                if (!isSpaceDown) {
+                    isSpaceDown = true;
+                    syncHoldState();
+                }
             });
 
             window.addEventListener('keyup', (e) => {
-                if (e.code !== 'Space' && e.key !== ' ') return;
-                if (isSpaceDown) { isSpaceDown = false; syncHoldState(); }
+                if (e.code === 'Space' || e.key === ' ') {
+                    isSpaceDown = false;
+                    syncHoldState();
+                }
             });
 
             window.addEventListener('blur', () => {
                 isPointerDown = false;
                 isSpaceDown = false;
-                holdCompleted = false;
-                suppressNextClick = false;
-                stopHoldTimer(true);
+                resetHoldCompletely(false);
             });
         })();
 
@@ -1928,7 +2076,39 @@
             document.getElementById('edit-sold').checked = !!art.isSold;
             document.getElementById('edit-desc').value = art.desc || '';
             document.getElementById('edit-url').value = '';
+            document.getElementById('edit-file').value = '';
+
+            editImagesDraft = (art.imageUrls && Array.isArray(art.imageUrls) && art.imageUrls.length > 0)
+                ? [...art.imageUrls]
+                : (art.imageUrl ? [art.imageUrl] : []);
+            renderEditExistingImages();
             openModalById('edit-modal');
+        };
+
+        function renderEditExistingImages() {
+            const wrap = document.getElementById('edit-existing-images');
+            if (!wrap) return;
+            wrap.innerHTML = '';
+            if (!editImagesDraft.length) {
+                wrap.innerHTML = `<span class="col-span-4 text-[11px] text-m3-variant">No saved images.</span>`;
+                return;
+            }
+            editImagesDraft.forEach((url, idx) => {
+                const safe = safeUrl(url, true);
+                if (!safe) return;
+                const box = document.createElement('div');
+                box.className = 'relative h-16 rounded-xl overflow-hidden border border-m3-outline bg-m3-container';
+                box.innerHTML = `
+                    <img src="${safe}" class="w-full h-full object-cover" />
+                    <button type="button" onclick="removeEditImage(${idx})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white text-[11px] flex items-center justify-center cursor-pointer">&times;</button>
+                `;
+                wrap.appendChild(box);
+            });
+        }
+
+        window.removeEditImage = function(idx) {
+            editImagesDraft.splice(idx, 1);
+            renderEditExistingImages();
         };
 
         window.toggleSoldStatus = async function(id, newStatus) {
@@ -1940,6 +2120,136 @@
         window.deleteSocial = (id) => showConfirmModal("Delete this social network link?", async () => await deleteDoc(doc(db, "social_links", id)));
         window.deleteHistory = (id) => showConfirmModal("Delete this history entry?", async () => await deleteDoc(doc(db, "history_records", id)));
 
+        // Persistent Lockout & CAPTCHA State
+        const AUTH_LOCK_KEY = 'sm_admin_auth_lock_v1';
+        let captchaExpected = null;
+        let lockoutTimerId = null;
+
+        function getLockState() {
+            try {
+                const raw = localStorage.getItem(AUTH_LOCK_KEY);
+                if (!raw) return { attempts: 0, lockCycles: 0, lockedUntil: 0 };
+                return JSON.parse(raw);
+            } catch {
+                return { attempts: 0, lockCycles: 0, lockedUntil: 0 };
+            }
+        }
+
+        function saveLockState(state) {
+            localStorage.setItem(AUTH_LOCK_KEY, JSON.stringify(state));
+        }
+
+        window.generateCaptcha = function() {
+            const a = Math.floor(Math.random() * 12) + 2;
+            const b = Math.floor(Math.random() * 12) + 2;
+            captchaExpected = a + b;
+            const qEl = document.getElementById('captcha-question');
+            const ansEl = document.getElementById('captcha-answer');
+            if (qEl) qEl.innerText = `${a} + ${b} = ?`;
+            if (ansEl) ansEl.value = '';
+            document.getElementById('captcha-error')?.classList.add('hidden');
+        };
+
+        window.verifyCaptcha = function() {
+            const ansEl = document.getElementById('captcha-answer');
+            const errEl = document.getElementById('captcha-error');
+            const val = parseInt((ansEl?.value || '').trim(), 10);
+
+            if (Number.isNaN(val) || val !== captchaExpected) {
+                errEl?.classList.remove('hidden');
+                generateCaptcha();
+                return;
+            }
+            errEl?.classList.add('hidden');
+            document.getElementById('auth-captcha-step')?.classList.add('hidden');
+            document.getElementById('login-form')?.classList.remove('hidden');
+            document.getElementById('login-email')?.focus();
+        };
+
+        document.getElementById('captcha-answer')?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                verifyCaptcha();
+            }
+        });
+
+        function applyLockoutUI() {
+            const state = getLockState();
+            const now = Date.now();
+            const banner = document.getElementById('auth-lockout-banner');
+            const timerEl = document.getElementById('auth-lockout-timer');
+            const captchaStep = document.getElementById('auth-captcha-step');
+            const loginForm = document.getElementById('login-form');
+
+            if (lockoutTimerId) {
+                clearInterval(lockoutTimerId);
+                lockoutTimerId = null;
+            }
+
+            if (state.lockedUntil > now) {
+                banner?.classList.remove('hidden');
+                captchaStep?.classList.add('hidden');
+                loginForm?.classList.add('hidden');
+
+                const tick = () => {
+                    const remaining = Math.ceil((getLockState().lockedUntil - Date.now()) / 1000);
+                    if (remaining <= 0) {
+                        clearInterval(lockoutTimerId);
+                        lockoutTimerId = null;
+                        banner?.classList.add('hidden');
+                        captchaStep?.classList.remove('hidden');
+                        generateCaptcha();
+                        return;
+                    }
+                    if (timerEl) timerEl.innerText = remaining;
+                };
+                tick();
+                lockoutTimerId = setInterval(tick, 1000);
+            } else {
+                banner?.classList.add('hidden');
+                loginForm?.classList.add('hidden');
+                captchaStep?.classList.remove('hidden');
+                generateCaptcha();
+            }
+        }
+
+        function openAuthModalWithChecks() {
+            document.getElementById('auth-error')?.classList.add('hidden');
+            openModalById('auth-modal');
+            applyLockoutUI();
+        }
+
+        window.closeAuthModal = () => {
+            if (lockoutTimerId) {
+                clearInterval(lockoutTimerId);
+                lockoutTimerId = null;
+            }
+            document.getElementById('auth-error')?.classList.add('hidden');
+            closeModalById('auth-modal');
+        };
+
+        function registerFailedAttempt(errorEl, message) {
+            const state = getLockState();
+            state.attempts += 1;
+
+            if (state.attempts >= 5) {
+                state.lockCycles += 1;
+                state.attempts = 0;
+                const lockSeconds = 30 * state.lockCycles;
+                state.lockedUntil = Date.now() + lockSeconds * 1000;
+                saveLockState(state);
+                applyLockoutUI();
+                resetSlider();
+                return;
+            }
+
+            saveLockState(state);
+            const left = 5 - state.attempts;
+            errorEl.innerText = `${message} (${left} ${left === 1 ? 'attempt' : 'attempts'} left)`;
+            errorEl.classList.remove('hidden');
+            resetSlider();
+        }
+
         // Magnetic Auto-Snap Slide-to-Enter Auth Logic
         const slideTrack = document.getElementById('slide-track');
         const slideHandle = document.getElementById('slide-handle');
@@ -1950,6 +2260,13 @@
             const email = document.getElementById('login-email').value.trim();
             const pass = document.getElementById('login-password').value;
             const errorEl = document.getElementById('auth-error');
+            const state = getLockState();
+
+            if (state.lockedUntil > Date.now()) {
+                applyLockoutUI();
+                resetSlider();
+                return;
+            }
 
             if (!email || !pass || !auth || !db) {
                 errorEl.innerText = "Enter email and passcode";
@@ -1963,11 +2280,10 @@
                 const adminDoc = await getDoc(doc(db, "admins", cred.user.uid));
                 if (!adminDoc.exists()) {
                     await signOut(auth);
-                    errorEl.innerText = "Not authorized as admin";
-                    errorEl.classList.remove('hidden');
-                    resetSlider();
+                    registerFailedAttempt(errorEl, "Not authorized as admin");
                     return;
                 }
+                localStorage.removeItem(AUTH_LOCK_KEY);
                 document.getElementById('login-password').value = '';
                 errorEl.classList.add('hidden');
                 closeAuthModal();
@@ -1975,9 +2291,7 @@
                 switchTab('admin');
                 resetSlider();
             } catch {
-                errorEl.innerText = "Incorrect credentials";
-                errorEl.classList.remove('hidden');
-                resetSlider();
+                registerFailedAttempt(errorEl, "Incorrect credentials");
             }
         }
 
@@ -2151,8 +2465,7 @@
             if (!isAuthenticated) return;
             const docId = document.getElementById('edit-doc-id').value;
             const fileInput = document.getElementById('edit-file');
-            const existingArt = artworksList.find(a => a.id === docId) || {};
-            let imageUrls = existingArt.imageUrls ? [...existingArt.imageUrls] : (existingArt.imageUrl ? [existingArt.imageUrl] : []);
+            let imageUrls = [...editImagesDraft];
 
             if (fileInput.files && fileInput.files.length > 0) {
                 for (let i = 0; i < fileInput.files.length; i++) {
